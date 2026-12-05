@@ -13,10 +13,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // Bind WhatsApp service interface ke implementasi Fonnte.
-        // Jika di masa depan provider diganti (misal WaBlas, Twilio),
-        // cukup ganti binding di sini tanpa mengubah caller manapun.
-        $this->app->singleton(WhatsAppServiceInterface::class, FonnteService::class);
+        // Bind WhatsApp service interface secara dinamis (Meta Cloud API / Fonnte).
+        $this->app->singleton(WhatsAppServiceInterface::class, function ($app) {
+            $driver = config('services.whatsapp.driver', env('WHATSAPP_DRIVER', 'meta'));
+            if ($driver === 'meta') {
+                return $app->make(\App\Services\WhatsAppCloudApiService::class);
+            }
+            return $app->make(FonnteService::class);
+        });
     }
 
     /**

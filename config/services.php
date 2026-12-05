@@ -35,6 +35,19 @@ return [
         ],
     ],
 
+    'whatsapp' => [
+        'driver' => env('WHATSAPP_DRIVER', 'meta'), // 'meta' atau 'fonnte'
+    ],
+
+    'meta' => [
+        'mode'            => env('META_WA_MODE', 'live'),          // 'live' atau 'dry_run'
+        'token'           => env('META_WA_TOKEN', ''),
+        'phone_number_id' => env('META_PHONE_NUMBER_ID', '1535204779672931'),
+        'waba_id'         => env('META_WABA_ID', '1499221748793284'),
+        'api_version'     => env('META_WA_API_VERSION', 'v19.0'),
+        'app_secret'      => env('META_WA_APP_SECRET', ''),
+    ],
+
     'fonnte' => [
         'mode'           => env('FONNTE_MODE', 'dry_run'),       // 'dry_run' atau 'live'
         'api_token'      => env('FONNTE_API_TOKEN', ''),
