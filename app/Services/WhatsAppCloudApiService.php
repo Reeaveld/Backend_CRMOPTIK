@@ -92,12 +92,22 @@ class WhatsAppCloudApiService implements WhatsAppServiceInterface
         }
 
         // Tentukan apakah pesan menggunakan Template HSM Meta atau Text Biasa
-        // Pesan otomatis dari sistem CRM di luar 24h window disarankan menggunakan template
         $templateName = $this->determineTemplateName($message);
 
         if ($templateName !== null) {
             $customerName = $this->extractCustomerName($message);
-            return $this->sendTemplateMessage($normalizedPhone, $templateName, [$customerName]);
+            $lang = config('services.meta.template_language', env('META_TEMPLATE_LANG', 'en_US'));
+
+            if ($templateName === 'template1') {
+                return $this->sendTemplateMessage(
+                    $normalizedPhone,
+                    'template1',
+                    [$customerName, 'Optik RS Cengkareng', 'support@crmoptik.com'],
+                    $lang
+                );
+            }
+
+            return $this->sendTemplateMessage($normalizedPhone, $templateName, [$customerName], $lang);
         }
 
         // Kirim sebagai Text Message biasa
