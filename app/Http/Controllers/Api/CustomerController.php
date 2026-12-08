@@ -137,7 +137,13 @@ class CustomerController extends Controller
         // Whitelist hanya kolom yang valid (lebih aman daripada $request->all())
         $customer->update($validator->validated());
 
-        return response()->json(['success' => true, 'data' => $customer]);
+        // Jika nomor HP valid di-update dan profil lengkap, unblock jadwal follow-up
+        if ($customer->isProfileComplete()) {
+            FollowUpSchedule::blockedForCustomer($customer->id)
+                ->update(['status' => FollowUpSchedule::STATUS_PENDING]);
+        }
+
+        return response()->json(['success' => true, 'data' => $customer->fresh()]);
     }
 
     /**

@@ -13,14 +13,12 @@ class TransactionResource extends JsonResource
             // 1. Identitas Utama
             'id' => $this->id,
             'invoice' => $this->invoice_number, // Di DB 'invoice_number', di JSON kita singkat jadi 'invoice'
-            
+
             // 2. Format Tanggal (Human Readable)
-            // Android tidak perlu repot format tanggal lagi.
-            // Output: "14 Feb 2024"
-            'date_formatted' => $this->transaction_date->format('d M Y'), 
-            
+            'date_formatted' => $this->transaction_date ? \Carbon\Carbon::parse($this->transaction_date)->format('d M Y') : '-',
+
             // 3. Format Uang
-            // Kita kirim angka murni (int/float) untuk kalkulasi, 
+            // Kita kirim angka murni (int/float) untuk kalkulasi,
             // DAN string terformat untuk tampilan (Rp ...)
             'amount_raw' => (double) $this->amount,
             'amount_formatted' => 'Rp ' . number_format($this->amount, 0, ',', '.'),
@@ -29,7 +27,7 @@ class TransactionResource extends JsonResource
             // Kita tentukan label dan warna badge langsung dari sini.
             'status_label' => $this->getStatusLabel($this->status),
             'status_color' => $this->getStatusColor($this->status),
-            
+
             // 5. Relasi Data Resep (Child Table)
             // Kita muat jika datanya ada
             // Menggunakan method ::collection karena datanya berbentuk Array (Banyak)

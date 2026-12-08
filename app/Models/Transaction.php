@@ -19,6 +19,7 @@ class Transaction extends Model
     protected $casts = [
         'is_bpjs' => 'boolean',
         'amount'  => 'float',
+        'transaction_date' => 'date:Y-m-d',
     ];
 
     protected static function booted()
