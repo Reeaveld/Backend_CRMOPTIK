@@ -97,4 +97,112 @@ class WebhookController extends Controller
 
         return response()->json(['success' => true, 'matched' => true]);
     }
+
+    /**
+     * Verification Challenge Handler untuk Meta WhatsApp Webhook (GET).
+     */
+    public function metaVerify(Request $request)
+    {
+        $verifyToken = config('services.meta.verify_token', env('META_WA_VERIFY_TOKEN', 'optikcrm_secret_token'));
+        $mode        = $request->query('hub_mode');
+        $token       = $request->query('hub_verify_token');
+        $challenge   = $request->query('hub_challenge');
+
+        if ($mode === 'subscribe' && $token === $verifyToken) {
+            Log::info('[Meta Webhook] Verification Challenge Lulus.');
+            return response($challenge, 200)->header('Content-Type', 'text/plain');
+        }
+
+        Log::warning('[Meta Webhook] Verification Challenge Gagal Token.');
+        return response()->json(['message' => 'Forbidden'], 403);
+    }
+
+    /**
+     * Webhook Event Listener untuk Meta WhatsApp Cloud API (POST).
+     * Menerima pesan masuk & pembaruan status pesan (delivered, read).
+     */
+    public function metaEvent(Request $request)
+    {
+        $body = $request->all();
+
+        // 1. Memproses Pesan Masuk (Inbound Messages)
+        $entry = $body['entry'][0] ?? null;
+        $change = $entry['changes'][0]['value'] ?? null;
+
+        if ($change && isset($change['messages'][0])) {
+            $msgData     = $change['messages'][0];
+            $phone       = $msgData['from'] ?? '';
+            $wamid       = $msgData['id'] ?? null;
+            $senderName  = $change['contacts'][0]['profile']['name'] ?? 'Pelanggan';
+            $messageText = $msgData['text']['body'] ?? ($msgData['type'] ?? 'Pesan Media/Lampiran');
+
+            if (!empty($phone)) {
+                $this->processIncomingMessage($phone, $senderName, $messageText, $wamid);
+            }
+        }
+
+        // 2. Memproses Pembaruan Status Pesan (Statuses)
+        if ($change && isset($change['statuses'][0])) {
+            $statusData = $change['statuses'][0];
+            $wamid      = $statusData['id'] ?? null;
+            $status     = $statusData['status'] ?? null;
+
+            if ($wamid && $status) {
+                \App\Models\WhatsAppMessage::where('wamid', $wamid)->update(['status' => $status]);
+            }
+        }
+
+        return response()->json(['status' => 'EVENT_RECEIVED'], 200);
+    }
+
+    /**
+     * Menyimpan pesan masuk dan meng-update percakapan di database.
+     */
+    private function processIncomingMessage(string $phone, string $senderName, string $messageText, ?string $wamid)
+    {
+        $normalizedPhone = preg_replace('/[^0-9]/', '', $phone);
+
+        // Cari customer di DB jika ada
+        $customer = \App\Models\Customer::where('no_hp', 'LIKE', "%{$normalizedPhone}%")
+            ->orWhere('no_hp', 'LIKE', "%" . substr($normalizedPhone, 2) . "%")
+            ->first();
+
+        // Cari atau buat percakapan
+        $conversation = \App\Models\WhatsAppConversation::firstOrCreate(
+            ['phone_number' => $normalizedPhone],
+            [
+                'customer_id'     => $customer?->id,
+                'customer_name'   => $customer?->nama ?? $senderName,
+                'unread_count'    => 0,
+                'last_message'    => $messageText,
+                'last_message_at' => now(),
+                'status'          => 'active',
+            ]
+        );
+
+        // Update percakapan
+        $conversation->update([
+            'customer_id'     => $customer?->id ?? $conversation->customer_id,
+            'customer_name'   => $customer?->nama ?? ($conversation->customer_name ?: $senderName),
+            'unread_count'    => $conversation->unread_count + 1,
+            'last_message'    => $messageText,
+            'last_message_at' => now(),
+        ]);
+
+        // Simpan baris pesan masuk
+        \App\Models\WhatsAppMessage::create([
+            'conversation_id' => $conversation->id,
+            'wamid'           => $wamid,
+            'direction'       => 'inbound',
+            'sender_name'     => $senderName,
+            'message_body'    => $messageText,
+            'status'          => 'received',
+        ]);
+
+        Log::info('[Meta Webhook] Pesan masuk berhasil disimpan ke Live Chat Inbox.', [
+            'conversation_id' => $conversation->id,
+            'phone'           => $normalizedPhone,
+            'from'            => $senderName,
+        ]);
+    }
 }

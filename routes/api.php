@@ -35,10 +35,13 @@ Route::get('/health', function () {
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 
 // =====================================================================
-// WEBHOOK FONNTE (dilindungi rahasia bersama, bukan Sanctum)
+// WEBHOOK META & FONNTE (dilindungi rahasia/token, bukan Sanctum)
 // =====================================================================
 Route::post('/webhooks/fonnte/status', [\App\Http\Controllers\Api\WebhookController::class, 'fonnteStatus'])
     ->middleware('throttle:120,1');
+
+Route::get('/webhook/whatsapp', [\App\Http\Controllers\Api\WebhookController::class, 'metaVerify']);
+Route::post('/webhook/whatsapp', [\App\Http\Controllers\Api\WebhookController::class, 'metaEvent']);
 
 // =====================================================================
 // PROTECTED API ROUTES (Sanctum Auth Required + Throttling)
@@ -89,4 +92,9 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
     Route::post('/import/bpjs', [ImportController::class, 'importBpjs'])->middleware('throttle:10,1');
     Route::post('/import/bpjs/parse', [ImportController::class, 'parseBpjs'])->middleware('throttle:10,1');
     Route::post('/import/bpjs/commit', [ImportController::class, 'commitBpjs'])->middleware('throttle:10,1');
+
+    // WhatsApp Live Chat Inbox
+    Route::get('/whatsapp/conversations', [\App\Http\Controllers\Api\WhatsAppChatController::class, 'listConversations']);
+    Route::get('/whatsapp/conversations/{id}/messages', [\App\Http\Controllers\Api\WhatsAppChatController::class, 'getMessages']);
+    Route::post('/whatsapp/conversations/{id}/send', [\App\Http\Controllers\Api\WhatsAppChatController::class, 'sendMessage']);
 });
