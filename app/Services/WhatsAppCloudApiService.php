@@ -236,14 +236,14 @@ class WhatsAppCloudApiService implements WhatsAppServiceInterface
     private function determineTemplateName(string $message): ?string
     {
         if (str_contains($message, 'H+3') || str_contains($message, 'kenyamanan pemakaian') || str_contains($message, 'kacamata baru')) {
-            return env('META_TEMPLATE_H3', 'optik_followup_test');
+            return env('META_TEMPLATE_H3', 'template1');
         }
 
         if (str_contains($message, 'H+330') || str_contains($message, 'pemeriksaan visus') || str_contains($message, 'BPJS')) {
-            return env('META_TEMPLATE_H330', 'optik_followup_test');
+            return env('META_TEMPLATE_H330', 'template1');
         }
 
-        return env('META_TEMPLATE_DEFAULT', 'optik_followup_test');
+        return null; // Chat manual 1-on-1 kasir menggunakan Text Message biasa
     }
 
     /**

@@ -123,33 +123,39 @@ class WebhookController extends Controller
      */
     public function metaEvent(Request $request)
     {
-        $body = $request->all();
+        try {
+            $body = $request->all();
 
-        // 1. Memproses Pesan Masuk (Inbound Messages)
-        $entry = $body['entry'][0] ?? null;
-        $change = $entry['changes'][0]['value'] ?? null;
+            // 1. Memproses Pesan Masuk (Inbound Messages)
+            $entry = $body['entry'][0] ?? null;
+            $change = $entry['changes'][0]['value'] ?? null;
 
-        if ($change && isset($change['messages'][0])) {
-            $msgData     = $change['messages'][0];
-            $phone       = $msgData['from'] ?? '';
-            $wamid       = $msgData['id'] ?? null;
-            $senderName  = $change['contacts'][0]['profile']['name'] ?? 'Pelanggan';
-            $messageText = $msgData['text']['body'] ?? ($msgData['type'] ?? 'Pesan Media/Lampiran');
+            if ($change && isset($change['messages'][0])) {
+                $msgData     = $change['messages'][0];
+                $phone       = (string) ($msgData['from'] ?? '');
+                $wamid       = (string) ($msgData['id'] ?? '');
+                $senderName  = (string) ($change['contacts'][0]['profile']['name'] ?? 'Pelanggan');
+                $messageText = (string) ($msgData['text']['body'] ?? ($msgData['type'] ?? 'Pesan Media/Lampiran'));
 
-            if (!empty($phone)) {
-                $this->processIncomingMessage($phone, $senderName, $messageText, $wamid);
+                if (!empty($phone)) {
+                    $this->processIncomingMessage($phone, $senderName, $messageText, $wamid);
+                }
             }
-        }
 
-        // 2. Memproses Pembaruan Status Pesan (Statuses)
-        if ($change && isset($change['statuses'][0])) {
-            $statusData = $change['statuses'][0];
-            $wamid      = $statusData['id'] ?? null;
-            $status     = $statusData['status'] ?? null;
+            // 2. Memproses Pembaruan Status Pesan (Statuses)
+            if ($change && isset($change['statuses'][0])) {
+                $statusData = $change['statuses'][0];
+                $wamid      = (string) ($statusData['id'] ?? '');
+                $status     = (string) ($statusData['status'] ?? '');
 
-            if ($wamid && $status) {
-                \App\Models\WhatsAppMessage::where('wamid', $wamid)->update(['status' => $status]);
+                if (!empty($wamid) && !empty($status)) {
+                    \App\Models\WhatsAppMessage::where('wamid', $wamid)->update(['status' => $status]);
+                }
             }
+        } catch (\Throwable $e) {
+            Log::error('[Meta Webhook Event Error] ' . $e->getMessage(), [
+                'exception' => $e->getTraceAsString(),
+            ]);
         }
 
         return response()->json(['status' => 'EVENT_RECEIVED'], 200);
